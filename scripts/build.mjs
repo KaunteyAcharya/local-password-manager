@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { readTree, sha, treeHash, zip } from './lib.mjs';
 
 const json = f => JSON.parse(readFileSync(f, 'utf8'));
@@ -44,4 +45,17 @@ for (const t of targets) {
   sums.push(`${sha(z)}  ${name}\n`);
   console.log(t.padEnd(8), 'build hash', hash);
 }
-if (!testing) writeFileSync('dist/SHA256SUMS', sums.join(''));
+// The phone viewer: one self-contained HTML file. Its CSP allows only its own inline script and style (by hash) and no network at all.
+const viewer = await build({
+  entryPoints: ['src/viewer/viewer.tsx'], alias: { preact: './vendor/preact/preact.module.js', 'preact/hooks': './vendor/preact/hooks/hooks.module.js' },
+  define: { STICKERS: JSON.stringify(Object.fromEntries(['waving', 'locked', 'processing', 'error', 'happy', 'searching'].map(n => [n, 'data:image/png;base64,' + readFileSync('assets/stickers/' + n + '.png').toString('base64')]))) },
+  bundle: true, format: 'iife', target: 'es2022', charset: 'ascii', minify: true, legalComments: 'none', write: false, jsx: 'transform', jsxFactory: 'h', jsxFragment: 'Fragment', logLevel: 'warning',
+});
+const vjs = Buffer.from(viewer.outputFiles[0].contents).toString().replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+const vcss = readFileSync('src/viewer/viewer.css', 'utf8');
+const b64sha = s => createHash('sha256').update(s).digest('base64');
+const csp = `default-src 'none'; script-src 'sha256-${b64sha(vjs)}' 'wasm-unsafe-eval'; style-src 'sha256-${b64sha(vcss)}'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'`;
+const viewerHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LocalVault Viewer ${version}</title><style>${vcss}</style></head><body><div id="app"></div><script>${vjs}</script></body></html>\n`;
+const viewerOut = testing ? '.test/LocalVault-Viewer.html' : 'dist/LocalVault-Viewer.html';
+writeFileSync(viewerOut, viewerHtml);
+if (!testing) { sums.push(`${sha(Buffer.from(viewerHtml))}  LocalVault-Viewer.html\n`); writeFileSync('dist/SHA256SUMS', sums.join('')); }

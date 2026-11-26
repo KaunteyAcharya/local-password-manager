@@ -1,4 +1,4 @@
-:root {
+:root { --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light; --radius: 12px;
   --bg: #faf7f2; --panel: #fffdf9; --soft: #f3eee6; --text: #2a2622; --muted: #736b62; --line: #e9e2d8;
   --accent: #3f7d3a; --accent-soft: #e3efdf; --on-accent: #ffffff;
@@ -25,7 +25,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 body.popup { background: var(--bg); width: 380px; min-height: 220px; padding: 16px; }
 body.popup #app { display: flex; flex-direction: column; gap: 12px; }
 h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; margin: 0; }

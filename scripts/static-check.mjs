@@ -42,5 +42,11 @@ for (const re of [/indexedDB/, /crypto\.subtle/, /argon2/i, /storage\./]) if (re
 for (const m of content.matchAll(/createElement(NS)?\(([^)]*)\)/g)) if (!/^\s*(["'](localvault-key|style|button|div)["']|["']http:\/\/www\.w3\.org\/2000\/svg["'],\s*["'](svg|path)["'])\s*$/.test(m[2])) problems.push(`content.js creates ${m[2]}`);
 for (const m of content.matchAll(/attachShadow\(([^)]*)\)/g)) if (!/mode:\s*["']closed["']/.test(m[1])) problems.push('content.js opens a shadow root that the page can read');
 
+// The phone viewer must never reach the network, and its CSP must say so.
+const viewer = readFileSync('dist/LocalVault-Viewer.html', 'utf8');
+for (const [re, what] of CODE.slice(0, 6)) if (re.test(viewer)) problems.push(`viewer: ${what}`);
+for (const need of ["connect-src 'none'", "default-src 'none'", "form-action 'none'"]) if (!viewer.includes(need)) problems.push(`viewer CSP lacks ${need}`);
+if (/\s(src|href)=["']https?:/i.test(viewer)) problems.push('viewer loads a remote resource');
+
 if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exit(1); }
 console.log('Static checks passed');

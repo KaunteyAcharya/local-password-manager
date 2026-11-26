@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
 
@@ -137,6 +137,24 @@ try {
   const r = (await ask('export', { pass: 'export passphrase' })).ok;
   const pre = (await ask('importPreview', { text: r.text, secret: 'export passphrase', policy: 'newer' })).ok;
   assert.deepEqual([pre.same, pre.add.length], [1, 0]); step('export opens and previews');
+  {
+    // The phone viewer opens the same export from a file:// page with no network.
+    writeFileSync(resolve('.test/phone.lvault'), r.text);
+    const v = await browser.newPage(), verr = [], reqs = [];
+    v.on('console', m => m.type() === 'error' && verr.push(m.text())); v.on('pageerror', e => verr.push(e.message));
+    v.on('request', q => { if (!/^(file|data):/.test(q.url())) reqs.push(q.url()); });
+    await v.goto('file:///' + resolve('.test/LocalVault-Viewer.html').replaceAll('\\', '/'));
+    await (await v.$('input[type=file]')).uploadFile(resolve('.test/phone.lvault'));
+    await v.waitForSelector('#s');
+    assert.match(await v.$eval('label[for=s]', l => l.textContent), /Passphrase/);
+    await v.type('#s', 'export passphrase'); await v.click('button.primary');
+    await v.waitForSelector('.entry', { timeout: 30000 });
+    assert.ok(await v.evaluate(() => document.querySelectorAll('.entry').length) >= 1);
+    await v.click('.entry'); await v.waitForSelector('.field');
+    await v.screenshot({ path: `${shots}/viewer.png` });
+    await v.click('header button'); await v.waitForSelector('input[type=file]');
+    assert.deepEqual([verr, reqs], [[], []]); await v.close(); step('phone viewer opens the export offline');
+  }
   const gcsv = { text: 'name,url,username,password,note\ninstagram.com,https://www.instagram.com/,me@x.co,ig-pw,\n', plain: true, policy: 'newer' };
   assert.equal((await ask('importPreview', gcsv)).ok.add.length, 1); assert.equal((await ask('importRun', gcsv)).ok, 1);
   assert.ok((await ask('list')).ok.some(e => e.domain === 'instagram.com' && e.email === 'me@x.co')); step('Google Passwords CSV imports');

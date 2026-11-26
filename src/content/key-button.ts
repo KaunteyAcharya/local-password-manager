@@ -29,11 +29,11 @@ async function show(input: HTMLInputElement) {
   host = document.createElement('localvault-key');
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
-  style.textContent = `:host{all:initial;position:fixed;z-index:2147483647}button{all:unset;cursor:pointer;font:13px/1.3 system-ui,sans-serif;color:#2a2622}
+  style.textContent = `:host{all:initial;position:fixed;z-index:2147483647}button{all:unset;cursor:pointer;font:13px/1.3 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;color:#2a2622}
 .key{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:#3f7d3a;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .menu{position:absolute;top:26px;right:0;min-width:220px;background:#fffdf9;border:1px solid #e9e2d8;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:4px}
 .menu button{display:block;width:100%;box-sizing:border-box;padding:7px 10px;border-radius:7px}.menu button:hover,.menu button:focus{background:#e3efdf}
-.head{font:600 11px system-ui,sans-serif;color:#736b62;padding:6px 10px 2px;text-transform:uppercase;letter-spacing:.04em}`;
+.head{font:600 11px "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;color:#736b62;padding:6px 10px 2px;text-transform:uppercase;letter-spacing:.04em}`;
   const key = document.createElement('button');
   key.className = 'key'; key.title = 'Fill with LocalVault'; key.setAttribute('aria-label', 'Fill with LocalVault');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
