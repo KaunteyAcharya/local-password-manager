@@ -1,0 +1,21 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: npm ci --ignore-scripts
+      - run: npm run ci
+      - name: Build twice and compare
+        shell: bash
+        run: cp dist/SHA256SUMS first && npm run build && diff first dist/SHA256SUMS
+      - if: matrix.os == 'ubuntu-latest'
+        run: npm run e2e

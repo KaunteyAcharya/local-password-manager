@@ -1,0 +1,26 @@
+{
+  "name": "localvault",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
+    "check": "node scripts/static-check.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "ci": "npm run typecheck && npm test && npm run build && npm run check && npm run check:self",
+    "check:self": "node scripts/static-check.test.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.8",
+    "@types/node": "26.6.10",
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.8",
+    "jsdom": "31.0.1",
+    "puppeteer-core": "25.18.1",
+    "typescript": "7.0.2"
+  }
+}
