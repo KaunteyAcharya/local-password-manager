@@ -143,3 +143,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; border: 1px solid var(--li
 .keys { font-size: .8rem; }
 .renew.soon .pill { background: var(--warn-bg); color: var(--warn); }
 .renew.overdue .pill { background: var(--err-bg); color: var(--err); }
+.qr-send { align-items: center; }
+canvas.qr { width: min(100%, 460px); height: auto; image-rendering: pixelated; border-radius: 8px; }
+.center-row { justify-content: center; }

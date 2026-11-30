@@ -4,9 +4,10 @@
  * (its own Content-Security-Policy sets connect-src 'none'). It is read-only and forgets everything when locked.
  */
 import { h, render, Fragment } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openExport } from '../vault/backup';
 import { parseTotp, totpCode } from '../crypto/totp';
+import { Collector } from '../qr/transfer';
 import { TYPES, type Entry, type FieldDef } from '../vault/schema';
 
 declare const STICKERS: Record<string, string>;
@@ -80,16 +81,59 @@ function List({ entries, open }: { entries: Entry[]; open: (e: Entry) => void })
   </section>;
 }
 
+declare class BarcodeDetector { constructor(o: { formats: string[] }); detect(src: CanvasImageSource): Promise<{ rawValue: string }[]> }
+const canScan = () => typeof BarcodeDetector !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
+/** Reads the moving QR codes from the laptop screen with the camera. The camera stream never leaves the page. */
+function Scan({ onText, cancel }: { onText: (text: string) => void; cancel: () => void }) {
+  const video = useRef<HTMLVideoElement>(null), [p, setP] = useState({ got: 0, total: 0 }), [err, setErr] = useState('');
+  useEffect(() => {
+    let stream: MediaStream | null = null, live = true, timer = 0;
+    const col = new Collector(), det = new BarcodeDetector({ formats: ['qr_code'] });
+    const tick = async () => {
+      if (!live) return;
+      try {
+        const v = video.current;
+        if (v && v.readyState >= 2) for (const c of await det.detect(v)) if (col.add(c.rawValue)) setP({ got: col.got, total: col.total });
+        if (col.done) { try { const text = await col.result(); live = false; stop(); onText(text); return; } catch (e) { setErr((e as Error).message); setP({ got: 0, total: col.total }); } }
+      } catch { /* a frame that could not be read; keep going */ }
+      timer = window.setTimeout(tick, 60);
+    };
+    const stop = () => { clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); };
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        if (!live) return stop();
+        video.current!.srcObject = stream; await video.current!.play(); void tick();
+      } catch { setErr('The camera could not be opened. Allow camera access for this page and try again.'); }
+    })();
+    return () => { live = false; stop(); };
+  }, []);
+  const pct = p.total ? Math.round(p.got / p.total * 100) : 0;
+  return <section class="stack">
+    <video ref={video} class="camera" muted playsInline />
+    <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span class={'fill w' + Math.round(pct / 5) * 5} /></div>
+    <p class="center" role="status">{p.total ? `${p.got} of ${p.total} codes read` : 'Point the camera at the QR codes on your laptop.'}</p>
+    {err && <p class="error" role="alert">{err}</p>}
+    <button type="button" onClick={cancel}>Cancel</button>
+  </section>;
+}
+
 function Open({ onOpen }: { onOpen: (entries: Entry[], name: string) => void }) {
-  const [text, setText] = useState(''), [name, setName] = useState(''), [secret, setSecret] = useState(''), [rec, setRec] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [text, setText] = useState(''), [name, setName] = useState(''), [scan, setScan] = useState(false), [scanned, setScanned] = useState(false), [secret, setSecret] = useState(''), [rec, setRec] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const mode = text ? (/"mode"\s*:\s*"passphrase"/.test(text) ? 'passphrase' : 'vault') : '';
+  const fileUrl = useMemo(() => scanned ? URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })) : '', [scanned, text]);
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
+  if (scan) return <Scan cancel={() => setScan(false)} onText={t => { setScan(false); setText(t); setScanned(true); setName('Scanned from laptop'); setErr(''); }} />;
   return <form class="stack" onSubmit={async ev => {
     ev.preventDefault(); setBusy(true); setErr('');
     try { const all = await openExport(text, secret, rec); setSecret(''); onOpen(all.filter(e => !e.deletedAt), name); }
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }}>
     <div class="hero"><Sticker name={busy ? "processing" : err ? "error" : text ? "locked" : "waving"} size={140} cls={busy ? "spin" : "bob"} /><h1>LocalVault Viewer</h1><p class="muted">Opens your encrypted LocalVault file on this device. Nothing is uploaded and this page cannot connect to the internet.</p></div>
-    <label class="file">{name || 'Choose your .lvault file'}<input type="file" accept=".lvault,application/octet-stream,application/json" onChange={async e => { const f = e.currentTarget.files?.[0]; setErr(''); if (f) { setName(f.name); setText(await f.text()); } }} /></label>
+    <label class="file">{name || 'Choose your .lvault file'}<input type="file" accept=".lvault,application/octet-stream,application/json" onChange={async e => { const f = e.currentTarget.files?.[0]; setErr(''); if (f) { setName(f.name); setText(await f.text()); setScanned(false); } }} /></label>
+    {canScan() ? <button type="button" onClick={() => setScan(true)}>Scan from laptop</button> : <p class="muted small-print">Scanning QR codes from the laptop needs Chrome on Android. Here, choose the file instead.</p>}
+    {scanned && <a class="button" download={`LocalVault-${new Date().toISOString().slice(0, 10)}.lvault`} href={fileUrl}>Save this file on the phone</a>}
     {text && <Fragment>
       <div class="field"><label for="s">{mode === 'passphrase' ? 'Passphrase for this file' : rec ? 'Recovery key' : 'Master password'}</label>
         <input id="s" type="password" autocomplete="off" autofocus value={secret} onInput={e => setSecret(e.currentTarget.value)} /></div>

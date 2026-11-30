@@ -36,3 +36,7 @@ header .sticker{margin:0}
 @keyframes wave{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-10deg)}90%{transform:rotate(8deg)}}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.bob,.wave,.spin{animation:none}}
+.camera{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#000}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.fill{display:block;height:100%;background:var(--accent);transition:width .2s}
+a.button{display:block;text-align:center;text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--card);color:var(--ink)}
+.w0{width:0%}.w5{width:5%}.w10{width:10%}.w15{width:15%}.w20{width:20%}.w25{width:25%}.w30{width:30%}.w35{width:35%}.w40{width:40%}.w45{width:45%}.w50{width:50%}.w55{width:55%}.w60{width:60%}.w65{width:65%}.w70{width:70%}.w75{width:75%}.w80{width:80%}.w85{width:85%}.w90{width:90%}.w95{width:95%}.w100{width:100%}

@@ -4,7 +4,16 @@
 
 No third party sees your data. The file stays encrypted with Argon2id + AES-GCM everywhere except inside the open viewer.
 
-## One-time setup
+## Fastest: scan from the laptop (Android, Chrome)
+
+1. On the laptop: LocalVault dashboard → **Backup** → **Send to phone** → **Show QR codes**.
+2. On the phone, open the viewer in Chrome, tap **Scan from laptop** and allow the camera.
+3. Hold the phone at the moving codes until the bar fills (about 20–60 seconds for a few hundred entries), then enter your master password.
+4. Optional: tap **Save this file on the phone** to keep a copy you can open later without scanning.
+
+The codes carry the same encrypted export as a file, so anyone filming the screen still needs your master password. Nothing goes over Wi-Fi, Bluetooth or the internet. The codes stop when you switch tabs. iPhone browsers do not yet offer the built-in QR reader the viewer uses, so on iPhone copy the file instead (below).
+
+## One-time setup (file copy)
 
 1. Build (`npm run build`) or download a release. Check `dist/LocalVault-Viewer.html` against `dist/SHA256SUMS`.
 2. In LocalVault → Settings, turn on **automatic export**. It writes encrypted `.lvault` files to `Downloads/LocalVault/`.

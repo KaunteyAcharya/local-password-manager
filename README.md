@@ -9,7 +9,7 @@ A browser extension that keeps the passwords and account details you create, enc
 - Keeps every replaced password in history.
 - Shows an account inventory, health checks, a recovery tracker and a Proof screen.
 - Exports to one encrypted `.lvault` file, and imports from it or from Chrome, Edge, Firefox, Bitwarden and KeePass files.
-- Opens exports read-only on your phone with `LocalVault-Viewer.html`, a single offline file with no network access. See [docs/PHONE.md](docs/PHONE.md).
+- Opens exports read-only on your phone with `LocalVault-Viewer.html`, a single offline file with no network access. Send it from the dashboard by moving QR codes, with no network or other apps. See [docs/PHONE.md](docs/PHONE.md).
 
 It fills only when you click Fill, Log in or the key button. It does not sync through any server.
 

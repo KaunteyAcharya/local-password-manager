@@ -4,9 +4,12 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { build } from 'esbuild';
 
 execFileSync(process.execPath, ['scripts/build.mjs', '--e2e'], { stdio: 'inherit' });
+await build({ entryPoints: ['src/qr/transfer.ts'], outfile: '.test/transfer.mjs', bundle: true, format: 'esm', platform: 'neutral', logLevel: 'warning' });
 const exe = process.env.BROWSER ?? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
 const form = (inner, btn) => `<!doctype html><form onsubmit="event.preventDefault()">${inner}<button id=go>${btn}</button></form>`;
 const PAGES = {
@@ -18,7 +21,7 @@ const PAGES = {
 const server = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGES[q.url.split('?')[0]] ?? ''); });
 await new Promise(r => server.listen(0, r));
 const site = `http://localhost:${server.address().port}`;
-const browser = await puppeteer.launch({ executablePath: exe, headless: !process.env.HEADED, pipe: true, enableExtensions: true, args: process.env.CI ? ['--no-sandbox'] : [] });
+const browser = await puppeteer.launch({ executablePath: exe, headless: !process.env.HEADED, pipe: true, enableExtensions: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.env.CI ? ['--no-sandbox'] : [])] });
 const step = m => console.log('ok', m);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 try {
@@ -154,6 +157,35 @@ try {
     await v.screenshot({ path: `${shots}/viewer.png` });
     await v.click('header button'); await v.waitForSelector('input[type=file]');
     assert.deepEqual([verr, reqs], [[], []]); await v.close(); step('phone viewer opens the export offline');
+  }
+  {
+    // QR transfer: the dashboard shows moving codes; the viewer reads them through the camera.
+    // Headless Chrome has no QR reader, so a stand-in BarcodeDetector hands the viewer real frames made from a real export.
+    await dash.bringToFront(); await dash.goto(base + 'dashboard.html#/backup'); await dash.reload();
+    await (await dash.waitForSelector('xpath/.//button[contains(., "Show QR codes")]')).click();
+    await dash.waitForSelector('canvas.qr');
+    assert.match(await dash.$eval('.qr-send [role=status]', e => e.textContent), /Code \d+ of \d+/);
+    assert.ok(await dash.$eval('canvas.qr', c => c.width > 400 && c.getContext('2d').getImageData(27, 27, 1, 1).data[0] === 0 && c.getContext('2d').getImageData(10, 10, 1, 1).data[0] === 255));
+    await dash.screenshot({ path: shots + '/qr-send.png' });
+    const qr = await import(pathToFileURL(resolve('.test/transfer.mjs')).href);
+    const text = (await ask('export', { pass: null })).ok.text, frames = await qr.makeFrames(text);
+    const v = await browser.newPage(), verr = [];
+    v.on('pageerror', e => verr.push(e.message)); v.on('console', m => m.type() === 'error' && verr.push(m.text()));
+    await v.evaluateOnNewDocument(fs => {
+      let k = 0; const order = [...fs, ...fs].sort(() => Math.random() - 0.5);
+      window.BarcodeDetector = class { async detect() { k++; return k % 3 === 0 ? [] : [{ rawValue: order[k % order.length] }]; } };
+    }, frames);
+    await v.goto(pathToFileURL(resolve('.test/LocalVault-Viewer.html')).href);
+    await (await v.waitForSelector('xpath/.//button[contains(., "Scan from laptop")]')).click();
+    await v.waitForSelector('video.camera');
+    await v.waitForSelector('#s', { timeout: 60000 });
+    assert.match(await v.$eval('label[for=s]', l => l.textContent), /Master password/);
+    assert.ok(await v.$('a[download$=".lvault"]'));
+    await v.type('#s', PW); await v.click('button.primary');
+    await v.waitForSelector('.entry', { timeout: 30000 });
+    assert.deepEqual(verr, []); await v.close();
+    await dash.bringToFront(); await dash.waitForSelector('xpath/.//button[contains(., "Show QR codes")]'); // hiding the tab stopped the codes
+    step('QR transfer from dashboard to phone viewer');
   }
   const gcsv = { text: 'name,url,username,password,note\ninstagram.com,https://www.instagram.com/,me@x.co,ig-pw,\n', plain: true, policy: 'newer' };
   assert.equal((await ask('importPreview', gcsv)).ok.add.length, 1); assert.equal((await ask('importRun', gcsv)).ok, 1);

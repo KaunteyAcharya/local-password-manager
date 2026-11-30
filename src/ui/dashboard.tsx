@@ -1,5 +1,7 @@
 import { h, render, Fragment, type ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { encodeQR } from '../qr/qr';
+import { makeFrames, QR_ECL, QR_VERSION } from '../qr/transfer';
 import { api, ask, SITES } from '../lib/browser';
 import { domainOf } from '../lib/domain';
 import { normalizeRecovery } from '../crypto/crypto';
@@ -227,6 +229,32 @@ function Recovery() {
   return <section class="stack"><h1>Recovery tracker</h1><ErrorText text={a.error} /><Table head={['Account', 'TOTP', 'Backup codes', 'Recovery email', 'Recovery phone', 'Security questions', 'Passkey']} rows={rows.map(e => [<a href={`#/entry/${e.id}`}>{e.title}</a>, yes(e.fields.totp), yes(e.fields.backupCodes), e.fields.recoveryEmail ?? 'No', e.fields.recoveryPhone ?? 'No', yes(e.fields.securityQA), yes(e.fields.passkeyNotes)])} /></section>;
 }
 
+/** Shows the encrypted export as a loop of QR codes for the phone viewer's camera. Nothing leaves this screen. */
+function SendToPhone() {
+  const [frames, setFrames] = useState<string[] | null>(null), [n, setN] = useState(0), [slow, setSlow] = useState(false), x = useAction();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!frames) return;
+    const t = setInterval(() => setN(i => (i + 1) % frames.length), slow ? 450 : 220);
+    return () => clearInterval(t);
+  }, [frames, slow]);
+  useEffect(() => {
+    const cv = canvas.current; if (!frames || !cv) return;
+    const m = encodeQR(frames[n], QR_VERSION, QR_ECL), quiet = 4, px = 6, size = (m.length + quiet * 2) * px, g = cv.getContext('2d')!;
+    cv.width = cv.height = size;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+    m.forEach((row, y) => row.forEach((d, xx) => { if (d) g.fillRect((xx + quiet) * px, (y + quiet) * px, px, px); }));
+  }, [frames, n]);
+  useEffect(() => { const stop = () => { if (document.hidden) setFrames(null); }; document.addEventListener('visibilitychange', stop); return () => document.removeEventListener('visibilitychange', stop); }, []);
+  if (!frames) return <div class="stack"><p class="muted">Shows your encrypted vault as moving QR codes. On your phone, open the LocalVault Viewer (kaunteyacharya.com/local-password-manager) in Chrome for Android, tap <strong>Scan from laptop</strong> and point the camera at this screen. No Wi-Fi, Bluetooth or other apps are used. The codes open with your master password or recovery key.</p>
+    <ErrorText text={x.error} /><button class="primary" disabled={x.busy} onClick={() => x.run(async () => { const r = await ask<{ text: string }>('export', { pass: null }); setN(0); setFrames(await makeFrames(r.text)); })}>{x.busy ? 'Preparing…' : 'Show QR codes'}</button></div>;
+  return <div class="card stack qr-send">
+    <canvas ref={canvas} class="qr" aria-label="QR codes for the phone viewer" />
+    <p class="center muted" role="status">Code {n + 1} of {frames.length}. Keep the phone pointed here until it says it is done.</p>
+    <div class="row center-row"><label class="check"><input type="checkbox" checked={slow} onChange={e => setSlow(e.currentTarget.checked)} /> Slower</label><button onClick={() => setFrames(null)}>Stop</button></div>
+  </div>;
+}
+
 function Backup({ c }: { c: Ctx }) {
   const [mode, setMode] = useState<'vault' | 'pass'>('vault'), [pass, setPass] = useState(''), [again, setAgain] = useState(''), x = useAction(), [msg, setMsg] = useState('');
   const [file, setFile] = useState(''), [plain, setPlain] = useState(false), [secret, setSecret] = useState(''), [rec, setRec] = useState(false), [policy, setPolicy] = useState('newer');
@@ -247,6 +275,7 @@ function Backup({ c }: { c: Ctx }) {
       {mode === 'pass' && <Fragment><PasswordInput id="xp" label="Export passphrase" value={pass} onInput={setPass} /><Meter pw={pass} /><PasswordInput id="xp2" label="Export passphrase again" value={again} onInput={setAgain} /></Fragment>}
       <ErrorText text={x.error} /><p role="status">{msg}</p><button class="primary" disabled={x.busy || (mode === 'pass' && passwordScore(pass) < 3)}>Export encrypted file</button>
     </form>
+    <h2 id="phone">Send to phone</h2><SendToPhone />
     <h2>Import</h2>
     <details class="guide" id="google" open={location.hash.includes('google')}><summary>Moving from Google Password Manager (Chrome)</summary>
       <ol>
